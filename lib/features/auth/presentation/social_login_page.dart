@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_sign_in/google_sign_in.dart';
-import 'package:work_reminder/features/alarm/presentation/set_alarm_page.dart';
+import 'package:work_reminder/features/reminder/presentation/reminder_page.dart';
 
 class SocialLoginPage extends StatefulWidget {
   const SocialLoginPage({super.key});
@@ -23,19 +23,14 @@ class _SocialLoginPageState extends State<SocialLoginPage> {
   }
 
   Future<void> _initGoogleSignIn() async {
+    final data = await rootBundle.loadString('assets/server/clent_secret.json');
 
-      final data = await rootBundle.loadString(
-        'assets/server/clent_secret.json',
-      );
+    final jsonResult = json.decode(data);
 
-      final jsonResult = json.decode(data);
-
-      // print(jsonResult);
-
+    // print(jsonResult);
 
     await _googleSignIn.initialize(
-      serverClientId:
-      jsonResult['installed']['serverClientId'],
+      serverClientId: jsonResult['installed']['serverClientId'],
     );
   }
 
@@ -48,12 +43,11 @@ class _SocialLoginPageState extends State<SocialLoginPage> {
       await _googleSignIn.signOut();
       final GoogleSignInAccount googleUser = await _googleSignIn.authenticate();
 
-      final authorization = await googleUser.authorizationClient.authorizeScopes(
-        <String>[
-          'email',
-          'https://www.googleapis.com/auth/calendar',
-        ],
-      );
+      final authorization = await googleUser.authorizationClient
+          .authorizeScopes(<String>[
+            'email',
+            'https://www.googleapis.com/auth/calendar',
+          ]);
 
       final String accessToken = authorization.accessToken;
 
@@ -61,19 +55,19 @@ class _SocialLoginPageState extends State<SocialLoginPage> {
         return;
       }
 
-      Navigator.push(
+      Navigator.pushReplacement(
         context,
         MaterialPageRoute<void>(
-          builder: (_) => SetAlarmPage(accessToken: accessToken),
+          builder: (_) => ReminderPage(accessToken: accessToken),
         ),
       );
     } catch (e) {
       if (!mounted) {
         return;
       }
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Login failed: $e')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Login failed: $e')));
     } finally {
       if (mounted) {
         setState(() {
@@ -91,10 +85,7 @@ class _SocialLoginPageState extends State<SocialLoginPage> {
             ? const CircularProgressIndicator()
             : InkWell(
                 onTap: _login,
-                child: const Icon(
-                  Icons.g_mobiledata,
-                  size: 80,
-                ),
+                child: const Icon(Icons.g_mobiledata, size: 80),
               ),
       ),
     );

@@ -7,9 +7,10 @@ import 'package:permission_handler/permission_handler.dart';
 import 'package:work_reminder/features/calendar/data/google_calendar_repository.dart';
 
 class SetAlarmPage extends StatefulWidget {
-  const SetAlarmPage({required this.accessToken, super.key});
+  const SetAlarmPage({required this.accessToken, this.reminder, super.key});
 
   final String accessToken;
+  final CalendarReminder? reminder;
 
   @override
   State<SetAlarmPage> createState() => _SetAlarmPageState();
@@ -68,20 +69,30 @@ class _SetAlarmPageState extends State<SetAlarmPage> {
         accessToken: widget.accessToken,
       );
 
-      final bool eventCreated = await repository.createEvent(
-        summary: _titleController.text.trim().isEmpty
-            ? 'Reminder'
-            : _titleController.text.trim(),
-        description: _descriptionController.text.trim(),
-        startDateTime: reminderDateTime,
-      );
+      final String title = _titleController.text.trim().isEmpty
+          ? 'Reminder'
+          : _titleController.text.trim();
+      final String description = _descriptionController.text.trim();
+      final String? eventId = widget.reminder?.id;
+      final bool eventSaved = eventId == null
+          ? await repository.createEvent(
+              summary: title,
+              description: description,
+              startDateTime: reminderDateTime,
+            )
+          : await repository.updateEvent(
+              eventId: eventId,
+              summary: title,
+              description: description,
+              startDateTime: reminderDateTime,
+            );
 
-      if (!eventCreated) {
+      if (!eventSaved) {
         if (!mounted) {
           return;
         }
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Failed to create calendar event.')),
+          const SnackBar(content: Text('Failed to save calendar event.')),
         );
         return;
       }
@@ -100,10 +111,8 @@ class _SetAlarmPageState extends State<SetAlarmPage> {
           volumeEnforced: true,
         ),
         notificationSettings: NotificationSettings(
-          title: _titleController.text.trim().isEmpty
-              ? 'Reminder'
-              : _titleController.text.trim(),
-          body: _descriptionController.text.trim(),
+          title: title,
+          body: description,
           stopButton: 'Stop the alarm',
           icon: 'notification_icon',
           iconColor: const Color(0xff862778),
@@ -116,10 +125,9 @@ class _SetAlarmPageState extends State<SetAlarmPage> {
         return;
       }
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Event created and alarm set successfully.'),
-        ),
+        const SnackBar(content: Text('Reminder saved successfully.')),
       );
+      Navigator.pop(context, true);
     } on DioException catch (e) {
       if (!mounted) {
         return;
@@ -131,9 +139,9 @@ class _SetAlarmPageState extends State<SetAlarmPage> {
       if (!mounted) {
         return;
       }
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Something went wrong: $e')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Something went wrong: $e')));
     } finally {
       if (mounted) {
         setState(() {
@@ -168,6 +176,13 @@ class _SetAlarmPageState extends State<SetAlarmPage> {
   @override
   void initState() {
     super.initState();
+    final CalendarReminder? reminder = widget.reminder;
+    if (reminder != null) {
+      _selectedDate = reminder.startDateTime;
+      _selectedTime = TimeOfDay.fromDateTime(reminder.startDateTime);
+      _titleController.text = reminder.title;
+      _descriptionController.text = reminder.description;
+    }
     checkAndroidScheduleExactAlarmPermission();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       checkNotificationPermission();
